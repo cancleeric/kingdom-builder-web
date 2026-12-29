@@ -1,0 +1,9 @@
+[package]
+name = "kingdom-core"
+version = "0.2.1"
+edition = "2021"
+publish = false
+description = "王國建造者遊戲核心：規則、狀態、Bot、四層接線（boardgame-core GameRecord/SyncQueue）"
+
+[dependencies]
+boardgame-core = { git = "https://github.com/cancleeric/boardgame-core.git", rev = "9bc126aa3a0788a39da39ec1cc830d52b3c98048" }
