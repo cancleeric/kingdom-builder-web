@@ -145,3 +145,6 @@ vite.config.ts.timestamp-*
 .claude/
 .eye-cache/
 .playwright-mcp/
+
+# Rust
+rust/target/

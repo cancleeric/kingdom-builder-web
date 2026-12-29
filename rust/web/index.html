@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>王國建造者 Kingdom Builder v0.2.1</title>
+<style>
+  * { box-sizing: border-box; margin: 0; }
+  html, body { height: 100dvh; overflow: hidden; font-family: system-ui, "Noto Sans TC", sans-serif; background:#1c2b1e; color:#f2f0e4; }
+  #app { display:flex; flex-direction:column; height:100dvh; }
+  header { padding:6px 10px; display:flex; gap:8px; align-items:center; flex-wrap:wrap; background:#24382a; }
+  header b { font-size:17px; }
+  .chip { background:#33492f; border:1px solid #5a7a4a; border-radius:12px; padding:2px 9px; font-size:13px; }
+  #boardWrap { flex:1; min-height:0; display:flex; align-items:center; justify-content:center; }
+  svg { max-width:100%; max-height:100%; }
+  .cell { stroke:#1c2b1e; stroke-width:1; }
+  .valid { stroke:#ffe66d; stroke-width:3; cursor:pointer; }
+  .valid:hover { filter:brightness(1.25); }
+  footer { padding:6px 10px; background:#24382a; display:flex; flex-direction:column; gap:5px; }
+  #players { display:flex; gap:6px; flex-wrap:wrap; font-size:13px; }
+  .pcard { border:2px solid transparent; border-radius:8px; padding:3px 8px; background:#2e4531; }
+  .pcard.turn { border-color:#ffe66d; }
+  .dot { display:inline-block; width:10px; height:10px; border-radius:50%; margin-right:4px; }
+  #actions { display:flex; gap:6px; flex-wrap:wrap; align-items:center; }
+  button { background:#4a7a3a; color:#fff; border:0; border-radius:8px; padding:8px 14px; font-size:15px; cursor:pointer; }
+  button:disabled { background:#3a4a3a; color:#9aa79a; cursor:default; }
+  button.tile { background:#6a5a2a; padding:6px 10px; font-size:13px; }
+  button.tile.active { outline:3px solid #ffe66d; }
+  select { font-size:14px; padding:6px; border-radius:8px; }
+  #status { font-size:15px; font-weight:600; }
+  @media (max-width: 600px) {
+    header { padding:4px 6px; gap:4px; } header b { font-size:15px; }
+    .chip { font-size:11px; padding:1px 6px; } select { font-size:12px; padding:3px; }
+    button { padding:7px 10px; font-size:14px; } footer { padding:4px 6px; }
+  }
+  #log { font-size:12px; color:#c8d4bc; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <b>王國建造者</b><span class="chip">v0.2.1 Rust</span>
+    <span class="chip" id="objectives">目標卡…</span>
+    <span class="chip" id="turnInfo"></span>
+    <label>Bot <select id="bots"><option>1</option><option>2</option><option>3</option></select></label>
+    <label>難度 <select id="diff"><option value="0">簡單</option><option value="1" selected>中等</option><option value="2">困難</option></select></label>
+    <button id="newGame">新局</button>
+  </header>
+  <div id="boardWrap"><svg id="board" role="img" aria-label="棋盤"></svg></div>
+  <footer>
+    <div id="players"></div>
+    <div id="status">載入中…</div>
+    <div id="actions">
+      <button id="draw">抽地形卡</button>
+      <button id="endTurn">結束回合</button>
+      <button id="undo">復原</button>
+      <span id="tiles"></span>
+    </div>
+    <div id="log"></div>
+  </footer>
+</div>
+<script>
+const TERRAIN_COLOR = {Grass:"#90EE90",Forest:"#228B22",Desert:"#F4A460",Flower:"#e56b9f",Canyon:"#D2691E",Water:"#4682B4",Mountain:"#808080"};
+const TERRAIN_ZH = {Grass:"草地",Forest:"森林",Desert:"沙漠",Flower:"花田",Canyon:"峽谷"};
+const LOC_ZH = {Castle:"城堡",Farm:"農場",Harbor:"港口",Oasis:"綠洲",Tower:"塔",Paddock:"牧場",Barn:"穀倉",Oracle:"神諭",Tavern:"酒館"};
+const TILE_ORDER = ["Farm","Harbor","Oasis","Tower","Paddock","Barn","Oracle","Tavern"];
+const MOVE_TILES = new Set(["Harbor","Paddock","Barn"]);
+let wasm, state = null, tileTargets = null, tileStage = null; // tileStage: null|'place'|'source'|'dest'
+
+async function init() {
+  const resp = await fetch("kingdom_wasm.wasm");
+  const { instance } = await WebAssembly.instantiate(await resp.arrayBuffer(), {});
+  wasm = instance.exports;
+  newGame();
+}
+function readBuffer(len) {
+  const bytes = new Uint8Array(wasm.memory.buffer, wasm.kingdom_buffer_ptr(), len);
+  return JSON.parse(new TextDecoder().decode(bytes.slice()));
+}
+function command(kind, a=0, b=0) { return readBuffer(wasm.kingdom_command(kind, a, b)); }
+function nowParts() { const t = Date.now(); return [t % 4294967296, Math.floor(t / 4294967296)]; }
+function newGame() {
+  const [lo, hi] = nowParts();
+  wasm.kingdom_new((Math.random()*1e9)|0, +document.getElementById("bots").value,
+    +document.getElementById("diff").value, lo, hi);
+  tileTargets = null; tileStage = null;
+  state = command(0); render();
+}
+let flatTop = false;
+function hexPoints(cx, cy, s) {
+  let p = [];
+  for (let i=0;i<6;i++){ const rad=(60*i+(flatTop?0:-30))*Math.PI/180; p.push((cx+s*Math.cos(rad)).toFixed(1)+","+(cy+s*Math.sin(rad)).toFixed(1)); }
+  return p.join(" ");
+}
+function render() {
+  const s = state, size = 16;
+  const validSet = new Set((tileTargets ?? s.valid).map(([q,r]) => q+","+r));
+  const me = s.players[s.current];
+  const myTurn = !me.bot && s.phase !== "GameOver";
+  flatTop = innerHeight > innerWidth; // 直式改 flat-top 旋轉渲染，相鄰關係不變
+  let maxX=0, maxY=0, parts=[];
+  for (const c of s.cells) {
+    const x = flatTop ? size*1.5*c.q : size*(Math.sqrt(3)*c.q + Math.sqrt(3)/2*c.r);
+    const y = flatTop ? size*(Math.sqrt(3)*c.r + Math.sqrt(3)/2*c.q) : size*1.5*c.r;
+    maxX=Math.max(maxX,x); maxY=Math.max(maxY,y);
+    const isValid = myTurn && validSet.has(c.q+","+c.r);
+    parts.push(`<polygon class="cell${isValid?" valid":""}" points="${hexPoints(x,y,size-0.7)}" fill="${TERRAIN_COLOR[c.t]}" data-q="${c.q}" data-r="${c.r}"><title>${c.q},${c.r} ${c.t}${c.loc?" "+c.loc:""}</title></polygon>`);
+    if (c.loc) parts.push(`<text x="${x}" y="${y+4}" text-anchor="middle" font-size="11" pointer-events="none">${c.loc==="Castle"?"♜":"★"}</text>`);
+    if (c.s) {
+      const owner = s.players.find(p=>p.id===c.s);
+      parts.push(`<circle cx="${x}" cy="${y}" r="7" fill="${owner.color}" stroke="#222" stroke-width="1.5" pointer-events="none"/><text x="${x}" y="${y+3.5}" text-anchor="middle" font-size="9" font-weight="700" pointer-events="none">⌂</text>`);
+    }
+  }
+  const svg = document.getElementById("board");
+  svg.setAttribute("viewBox", `${-size-4} ${-size-4} ${maxX+2*size+8} ${maxY+2*size+8}`);
+  svg.innerHTML = parts.join("");
+  svg.querySelectorAll(".valid").forEach(el => el.addEventListener("click", () => onCell(+el.dataset.q, +el.dataset.r)));
+  document.getElementById("objectives").textContent = "目標：" + s.objectives.map(o=>o.zh).join("・") + "（城堡相鄰每間3分）";
+  document.getElementById("turnInfo").textContent = `第${s.turn}手・牌庫${s.deckLeft}` + (s.queueLen?`・待上傳${s.queueLen}`:"");
+  document.getElementById("players").innerHTML = s.players.map((p,i)=>
+    `<span class="pcard${i===s.current?" turn":""}"><span class="dot" style="background:${p.color}"></span>${p.name}${p.bot?"(Bot)":""} 分${p.score} 剩${p.remaining}間${p.tiles.length?" 磚:"+p.tiles.map(t=>LOC_ZH[t.loc]+(t.used?"(用過)":"")).join("、"):""}</span>`).join("");
+  const status = document.getElementById("status");
+  if (s.phase==="GameOver") {
+    const best = Math.max(...s.players.map(p=>p.score));
+    status.textContent = "遊戲結束！勝者：" + s.players.filter(p=>p.score===best).map(p=>p.name).join("、") + `（${best}分）記錄已入平台上傳佇列`;
+  } else if (me.bot) status.textContent = `${me.name} 思考中…`;
+  else if (s.phase==="DrawCard") status.textContent = "你的回合：抽一張地形卡";
+  else if (s.phase==="PlaceSettlements") status.textContent = `地形卡：${TERRAIN_ZH[s.terrain]}，還要放 ${s.remainingPlacements} 間（點黃框格）`;
+  else status.textContent = "可使用地點磚，或結束回合";
+  document.getElementById("draw").disabled = !(myTurn && s.phase==="DrawCard");
+  document.getElementById("endTurn").disabled = !(myTurn && s.phase==="EndTurn");
+  document.getElementById("undo").disabled = !(myTurn && s.canUndo);
+  const tilesEl = document.getElementById("tiles");
+  tilesEl.innerHTML = "";
+  if (myTurn && (s.phase==="PlaceSettlements"||s.phase==="EndTurn")) {
+    for (const t of me.tiles.filter(t=>!t.used)) {
+      const btn = document.createElement("button");
+      btn.className = "tile" + (s.activeTile===t.loc ? " active" : "");
+      btn.textContent = "用" + LOC_ZH[t.loc] + "磚";
+      btn.onclick = () => activateTile(t.loc);
+      tilesEl.appendChild(btn);
+    }
+    if (s.activeTile) {
+      const btn = document.createElement("button");
+      btn.className = "tile"; btn.textContent = "取消磚";
+      btn.onclick = () => { tileTargets=null; tileStage=null; state=command(9); render(); };
+      tilesEl.appendChild(btn);
+    }
+  }
+  document.getElementById("log").textContent = s.log.join("　");
+  if (me.bot && s.phase!=="GameOver") setTimeout(botStep, 450);
+}
+function botStep() {
+  if (!state.players[state.current].bot || state.phase==="GameOver") return;
+  const [lo,hi] = nowParts();
+  state = command(4, lo, hi); render();
+}
+function onCell(q, r) {
+  if (tileStage==="place") { state = command(6,q,r); tileTargets=null; tileStage=null; }
+  else if (tileStage==="source") {
+    const res = command(7,q,r);
+    if (res.targets) { tileTargets=res.targets; state=res.state; tileStage="dest"; }
+  }
+  else if (tileStage==="dest") { state = command(8,q,r); tileTargets=null; tileStage=null; }
+  else state = command(2,q,r);
+  render();
+}
+function activateTile(loc) {
+  const res = command(5, TILE_ORDER.indexOf(loc));
+  if (res.targets) {
+    tileTargets = res.targets; state = res.state;
+    tileStage = MOVE_TILES.has(loc) ? "source" : "place";
+    if (!tileTargets.length) { document.getElementById("status").textContent = LOC_ZH[loc]+"磚目前沒有可用位置"; }
+  }
+  render();
+}
+document.getElementById("draw").onclick = () => { state = command(1); render(); };
+document.getElementById("endTurn").onclick = () => { const [lo,hi]=nowParts(); state = command(3,lo,hi); render(); };
+document.getElementById("undo").onclick = () => { state = command(10); render(); };
+document.getElementById("newGame").onclick = newGame;
+init();
+</script>
+</body>
+</html>
