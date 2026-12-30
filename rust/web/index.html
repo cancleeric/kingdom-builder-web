@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
-<title>王國建造者 Kingdom Builder v0.2.3</title>
+<title>王國建造者 Kingdom Builder v0.2.4</title>
 <style>
   * { box-sizing: border-box; margin: 0; }
   html, body { height: 100dvh; overflow: hidden; font-family: system-ui, "Noto Sans TC", sans-serif; background:#1c2b1e; color:#f2f0e4; }
@@ -39,7 +39,7 @@
 <body>
 <div id="app">
   <header>
-    <b>王國建造者</b><span class="chip">v0.2.3 Rust</span>
+    <b>王國建造者</b><span class="chip">v0.2.4 Rust</span>
     <span class="chip" id="objectives">目標卡…</span>
     <span class="chip" id="turnInfo"></span>
     <label>Bot <select id="bots"><option>1</option><option>2</option><option>3</option></select></label>
@@ -115,11 +115,13 @@ function render() {
   const validSet = new Set((tileTargets ?? s.valid).map(([q,r]) => q+","+r));
   const me = s.players[s.current];
   const myTurn = !me.bot && s.phase !== "GameOver";
-  flatTop = innerHeight > innerWidth; // 直式改 flat-top 旋轉渲染，相鄰關係不變
+  flatTop = innerHeight > innerWidth; // 直式改 flat-top：pointy 版圖整體旋轉 90°，相鄰關係不變
   let maxX=0, maxY=0, parts=[];
   for (const c of s.cells) {
-    const x = flatTop ? size*1.5*c.q : size*(Math.sqrt(3)*c.q + Math.sqrt(3)/2*c.r);
-    const y = flatTop ? size*(Math.sqrt(3)*c.r + Math.sqrt(3)/2*c.q) : size*1.5*c.r;
+    // 儲存座標為 odd-r offset（q=欄、r=列，奇數列右移半格）：版圖接近矩形、不斜切；
+    // 與 kingdom-core hex_neighbors（offset→axial 六方向）視覺相鄰一致，data-q/data-r 不變。
+    const x = flatTop ? size*1.5*c.r : size*Math.sqrt(3)*(c.q + 0.5*(c.r&1));
+    const y = flatTop ? size*Math.sqrt(3)*(c.q + 0.5*(c.r&1)) : size*1.5*c.r;
     maxX=Math.max(maxX,x); maxY=Math.max(maxY,y);
     const isValid = myTurn && validSet.has(c.q+","+c.r);
     parts.push(`<polygon class="cell${isValid?" valid":""}" points="${hexPoints(x,y,size-0.7)}" fill="${TERRAIN_COLOR[c.t]}" data-q="${c.q}" data-r="${c.r}"><title>${c.q},${c.r} ${c.t}${c.loc?" "+c.loc:""}</title></polygon>`);
