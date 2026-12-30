@@ -1,6 +1,6 @@
 [package]
 name = "kingdom-core"
-version = "0.2.2"
+version = "0.2.3"
 edition = "2021"
 publish = false
 description = "王國建造者遊戲核心：規則、狀態、Bot、四層接線（boardgame-core GameRecord/SyncQueue）"

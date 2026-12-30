@@ -18,7 +18,7 @@ use boardgame_core::Rng;
 use std::collections::BTreeSet;
 
 pub const GAME_ID: &str = "kingdom-builder";
-pub const GAME_VERSION: &str = "0.2.0";
+pub const GAME_VERSION: &str = env!("CARGO_PKG_VERSION");
 pub const SETTLEMENTS_PER_PLAYER: i32 = 40;
 const PLAYER_COLORS: [&str; 4] = ["#FF6B6B", "#4ECDC4", "#FFE66D", "#95E1D3"];
 
