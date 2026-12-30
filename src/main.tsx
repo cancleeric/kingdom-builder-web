@@ -7,16 +7,13 @@ import { IconGallery } from './components/icons/IconGallery.tsx'
 import { DesignSystemPage } from './design-system/DesignSystemPage'
 import { registerSW } from './utils/registerSW'
 import { setGlobalSeed } from './utils/seededRandom'
+import { parseLaunchQuery } from './lib/asset-manager.mjs'
 import i18n from './i18n'
 
-// Support ?seed=NUMBER URL parameter for deterministic board / deck (useful for E2E tests)
-const seedParam = new URLSearchParams(window.location.search).get('seed')
-if (seedParam !== null) {
-  const seed = parseInt(seedParam, 10)
-  if (!isNaN(seed)) {
-    setGlobalSeed(seed)
-  }
-}
+try {
+  const launch = parseLaunchQuery(window.location.search)
+  if (launch.seed !== null) setGlobalSeed(launch.seed)
+} catch {}
 
 const currentPath = window.location.pathname.replace(/\/$/, '') || '/'
 const RootPage =
