@@ -17,14 +17,14 @@ source = "git+https://github.com/cancleeric/hurricane-game-engine.git?rev=47bf24
 
 [[package]]
 name = "kingdom-core"
-version = "0.2.1"
+version = "0.2.2"
 dependencies = [
  "boardgame-core",
 ]
 
 [[package]]
 name = "kingdom-wasm"
-version = "0.2.1"
+version = "0.2.2"
 dependencies = [
  "kingdom-core",
 ]

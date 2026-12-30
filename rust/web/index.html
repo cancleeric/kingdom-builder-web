@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
-<title>王國建造者 Kingdom Builder v0.2.1</title>
+<title>王國建造者 Kingdom Builder v0.2.2</title>
 <style>
   * { box-sizing: border-box; margin: 0; }
   html, body { height: 100dvh; overflow: hidden; font-family: system-ui, "Noto Sans TC", sans-serif; background:#1c2b1e; color:#f2f0e4; }
@@ -39,7 +39,7 @@
 <body>
 <div id="app">
   <header>
-    <b>王國建造者</b><span class="chip">v0.2.1 Rust</span>
+    <b>王國建造者</b><span class="chip">v0.2.2 Rust</span>
     <span class="chip" id="objectives">目標卡…</span>
     <span class="chip" id="turnInfo"></span>
     <label>Bot <select id="bots"><option>1</option><option>2</option><option>3</option></select></label>
@@ -79,7 +79,25 @@ function readBuffer(len) {
 }
 function command(kind, a=0, b=0) { return readBuffer(wasm.kingdom_command(kind, a, b)); }
 function nowParts() { const t = Date.now(); return [t % 4294967296, Math.floor(t / 4294967296)]; }
-function newGame() {
+
+const QUEUE_KEY="kingdom-builder-upload-queue"; let recordQueued=false;
+async function flushQueue(){
+  let q=[]; try{q=JSON.parse(localStorage.getItem(QUEUE_KEY)||"[]")}catch{}
+  while(q.length){ try{ const r=await fetch("/api/v1/records",{method:"POST",headers:{"content-type":"application/json"},body:q[0]});
+    if(r.ok||r.status===400){q.shift(); localStorage.setItem(QUEUE_KEY,JSON.stringify(q))} else break; }catch{break} }
+  const el=document.getElementById("turnInfo"); if(el&&state) el.textContent=`第${state.turn}手・牌庫${state.deckLeft}`+(q.length?`・待上傳${q.length}`:"・記錄已上傳");
+}
+function enqueueRecord(){
+  if(recordQueued) return; recordQueued=true;
+  const len=wasm.kingdom_command(11,0,0);
+  const record=new TextDecoder().decode(new Uint8Array(wasm.memory.buffer,wasm.kingdom_buffer_ptr(),len).slice());
+  let q=[]; try{q=JSON.parse(localStorage.getItem(QUEUE_KEY)||"[]")}catch{}
+  if(!q.includes(record)) q.push(record);
+  try{localStorage.setItem(QUEUE_KEY,JSON.stringify(q))}catch{}
+  flushQueue();
+}
+addEventListener("online",flushQueue);
+function newGame() { recordQueued=false;
   const [lo, hi] = nowParts();
   wasm.kingdom_new((Math.random()*1e9)|0, +document.getElementById("bots").value,
     +document.getElementById("diff").value, lo, hi);
@@ -122,7 +140,7 @@ function render() {
   const status = document.getElementById("status");
   if (s.phase==="GameOver") {
     const best = Math.max(...s.players.map(p=>p.score));
-    status.textContent = "遊戲結束！勝者：" + s.players.filter(p=>p.score===best).map(p=>p.name).join("、") + `（${best}分）記錄已入平台上傳佇列`;
+    enqueueRecord(); status.textContent = "遊戲結束！勝者：" + s.players.filter(p=>p.score===best).map(p=>p.name).join("、") + `（${best}分）記錄已入平台上傳佇列`;
   } else if (me.bot) status.textContent = `${me.name} 思考中…`;
   else if (s.phase==="DrawCard") status.textContent = "你的回合：抽一張地形卡";
   else if (s.phase==="PlaceSettlements") status.textContent = `地形卡：${TERRAIN_ZH[s.terrain]}，還要放 ${s.remainingPlacements} 間（點黃框格）`;
