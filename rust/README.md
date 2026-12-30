@@ -1,4 +1,4 @@
-# 王國建造者 Rust 四層版 v0.2.3
+# 王國建造者 Rust 四層版 v0.2.4
 
 平台 boardgamegroup ＞ 遊戲 kingdom-core ＞ 桌遊核心 boardgame-core ＞ 颶風遊戲引擎。
 規則全在 `crates/kingdom-core`（翻寫自 kingdom-builder-web `src/core`＋`src/engine`＋`src/ai` 共 10 模組），

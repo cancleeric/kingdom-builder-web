@@ -1,6 +1,6 @@
 //! 地點磚系統（翻寫 src/core/location.ts，8 磚能力＋取得）。
 use crate::board::Board;
-use crate::hex::{hex_neighbors, AxialCoord, HEX_DIRECTIONS};
+use crate::hex::{hex_neighbors, hex_shift, AxialCoord};
 use crate::terrain::{Location, Terrain};
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -126,9 +126,8 @@ pub fn movement_destinations(
             let candidates = empty_terrain_cells(board, Terrain::Water);
             apply_adjacent_if_possible(board, candidates, player_id, Some(from))
         }
-        Location::Paddock => HEX_DIRECTIONS
-            .iter()
-            .map(|d| AxialCoord::new(from.q + d.q * 2, from.r + d.r * 2))
+        Location::Paddock => (0..6)
+            .map(|d| hex_shift(from, d, 2))
             .filter(|dest| {
                 board.get_cell(*dest).map(|c| c.terrain.is_buildable() && c.settlement.is_none()).unwrap_or(false)
             })
@@ -181,7 +180,7 @@ pub fn execute_move_tile(
         Location::Harbor => to_cell.terrain == Terrain::Water,
         Location::Paddock => {
             to_cell.terrain.is_buildable()
-                && HEX_DIRECTIONS.iter().any(|d| to.q == from.q + d.q * 2 && to.r == from.r + d.r * 2)
+                && (0..6).any(|d| hex_shift(from, d, 2) == to)
         }
         Location::Barn => {
             to_cell.terrain.is_buildable() && current_terrain == Some(to_cell.terrain)

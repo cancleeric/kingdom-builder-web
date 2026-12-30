@@ -1,6 +1,6 @@
 [package]
 name = "kingdom-wasm"
-version = "0.2.3"
+version = "0.2.4"
 edition = "2021"
 publish = false
 description = "王國建造者 web 薄殼：WASM 匯出，JS 只投影狀態送命令"
