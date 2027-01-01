@@ -4,27 +4,27 @@ version = 4
 
 [[package]]
 name = "boardgame-core"
-version = "0.2.6"
-source = "git+https://github.com/cancleeric/boardgame-core.git?rev=9bc126aa3a0788a39da39ec1cc830d52b3c98048#9bc126aa3a0788a39da39ec1cc830d52b3c98048"
+version = "0.2.83"
+source = "git+https://github.com/cancleeric/boardgame-core.git?rev=df9d55754135a797a9b583efe53b4b137f4535fe#df9d55754135a797a9b583efe53b4b137f4535fe"
 dependencies = [
  "hurricane-game-primitives",
 ]
 
 [[package]]
 name = "hurricane-game-primitives"
-version = "0.2.0"
-source = "git+https://github.com/cancleeric/hurricane-game-engine.git?rev=47bf2460d82d9ced1069d4b32e47328c0fb97c21#47bf2460d82d9ced1069d4b32e47328c0fb97c21"
+version = "0.2.1"
+source = "git+https://github.com/cancleeric/hurricane-game-engine.git?rev=7c2b9785a1d1823f9039d00a1b1174de772ddaa0#7c2b9785a1d1823f9039d00a1b1174de772ddaa0"
 
 [[package]]
 name = "kingdom-core"
-version = "0.2.6"
+version = "0.2.7"
 dependencies = [
  "boardgame-core",
 ]
 
 [[package]]
 name = "kingdom-wasm"
-version = "0.2.6"
+version = "0.2.7"
 dependencies = [
  "kingdom-core",
 ]
